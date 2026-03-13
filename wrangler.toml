@@ -1,0 +1,13 @@
+name = "podmark"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./site"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "271341be4eb64fe8ad37649a04ca3dc5"
+
+[ai]
+binding = "AI"

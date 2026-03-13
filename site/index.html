@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a0a">
+<title>PodMark</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0a0a0a; color: #e0e0e0; min-height: 100dvh; display: flex; flex-direction: column; }
+.view { display: none; flex-direction: column; flex: 1; }
+.view.active { display: flex; }
+
+/* Header */
+header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #1a1a1a; }
+header h1 { font-size: 20px; font-weight: 700; color: #fff; }
+header button { background: none; border: none; color: #888; font-size: 14px; cursor: pointer; padding: 8px; }
+header button:hover { color: #fff; }
+
+/* Share View */
+.share-video { padding: 20px; display: flex; gap: 12px; align-items: center; }
+.share-thumb { width: 80px; height: 60px; border-radius: 8px; background: #1a1a1a; object-fit: cover; }
+.share-title { font-size: 14px; color: #ccc; flex: 1; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.time-display { text-align: center; padding: 20px; }
+.time-value { font-size: 56px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; min-height: 68px; }
+.time-hint { font-size: 13px; color: #555; margin-top: 4px; }
+
+.numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 20px; max-width: 360px; margin: 0 auto; width: 100%; }
+.numpad button { height: 62px; border: none; border-radius: 12px; font-size: 24px; font-weight: 600; cursor: pointer; background: #1a1a1a; color: #fff; transition: background 0.1s; -webkit-tap-highlight-color: transparent; }
+.numpad button:active { background: #333; }
+.numpad .key-back { font-size: 20px; color: #888; }
+.numpad .key-colon { color: #888; }
+
+.note-area { padding: 16px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.btn-mic { width: 72px; height: 72px; border-radius: 50%; border: 2px solid #333; background: #1a1a1a; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.btn-mic svg { width: 32px; height: 32px; fill: #888; transition: fill 0.2s; }
+.btn-mic:active, .btn-mic.recording { border-color: #dc2626; background: #1a0a0a; }
+.btn-mic:active svg, .btn-mic.recording svg { fill: #dc2626; }
+.btn-mic.recording { animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+.btn-mic.transcribing { border-color: #f59e0b; animation: pulse 0.6s infinite; }
+.btn-mic.transcribing svg { fill: #f59e0b; }
+.note-input { width: 100%; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; padding: 12px; color: #e0e0e0; font-size: 15px; resize: none; font-family: inherit; }
+
+.save-area { padding: 20px; margin-top: auto; }
+.btn-save { width: 100%; height: 56px; border: none; border-radius: 12px; background: #22c55e; color: #000; font-size: 18px; font-weight: 700; cursor: pointer; transition: background 0.1s; }
+.btn-save:active { background: #16a34a; }
+.btn-save:disabled { background: #333; color: #666; }
+
+/* Confirmation */
+.confirm-view { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; flex: 1; padding: 40px 20px; text-align: center; }
+.confirm-view.active { display: flex; }
+.confirm-check { font-size: 64px; }
+.confirm-text { font-size: 18px; color: #ccc; }
+.confirm-detail { font-size: 14px; color: #555; }
+.btn-back-yt { width: 100%; max-width: 300px; height: 48px; border: none; border-radius: 12px; background: #dc2626; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 16px; }
+.btn-stay { background: none; border: 1px solid #333; color: #888; width: 100%; max-width: 300px; height: 44px; border-radius: 12px; font-size: 14px; cursor: pointer; margin-top: 8px; }
+
+/* List View */
+.list-empty { flex: 1; display: flex; align-items: center; justify-content: center; color: #444; font-size: 15px; text-align: center; padding: 40px; line-height: 1.6; }
+.video-group { border-bottom: 1px solid #1a1a1a; }
+.video-header { display: flex; gap: 12px; padding: 16px 20px; cursor: pointer; align-items: center; }
+.video-header img { width: 64px; height: 48px; border-radius: 6px; object-fit: cover; background: #1a1a1a; }
+.video-info { flex: 1; min-width: 0; }
+.video-info h3 { font-size: 14px; font-weight: 600; color: #ddd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.video-info span { font-size: 12px; color: #555; }
+.video-marks { display: none; padding: 0 20px 12px; }
+.video-marks.open { display: block; }
+.mark-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #111; border-radius: 8px; margin-bottom: 6px; text-decoration: none; }
+.mark-time { font-size: 15px; font-weight: 600; color: #22c55e; white-space: nowrap; min-width: 52px; }
+.mark-note { font-size: 13px; color: #888; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mark-delete { background: none; border: none; color: #444; font-size: 18px; padding: 4px 8px; cursor: pointer; }
+.mark-delete:hover { color: #dc2626; }
+.mark-date { font-size: 11px; color: #444; }
+
+.list-scroll { flex: 1; overflow-y: auto; }
+
+/* Loading */
+.loading { display: flex; align-items: center; justify-content: center; flex: 1; color: #444; }
+</style>
+</head>
+<body>
+
+<!-- SHARE VIEW -->
+<div id="shareView" class="view">
+  <header>
+    <h1>PodMark</h1>
+    <button onclick="showList()">Meus Marks</button>
+  </header>
+  <div class="share-video">
+    <img id="shareThumb" class="share-thumb" src="" alt="">
+    <div id="shareTitle" class="share-title">Carregando...</div>
+  </div>
+  <div class="time-display">
+    <div id="timeValue" class="time-value">0:00</div>
+    <div class="time-hint">minuto do trecho</div>
+  </div>
+  <div class="numpad">
+    <button onclick="numPress('1')">1</button>
+    <button onclick="numPress('2')">2</button>
+    <button onclick="numPress('3')">3</button>
+    <button onclick="numPress('4')">4</button>
+    <button onclick="numPress('5')">5</button>
+    <button onclick="numPress('6')">6</button>
+    <button onclick="numPress('7')">7</button>
+    <button onclick="numPress('8')">8</button>
+    <button onclick="numPress('9')">9</button>
+    <button onclick="numPress(':')" class="key-colon">:</button>
+    <button onclick="numPress('0')">0</button>
+    <button onclick="numBack()" class="key-back">&larr;</button>
+  </div>
+  <div class="note-area">
+    <button id="btnMic" class="btn-mic" onclick="toggleRecording()" title="Gravar áudio">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
+    </button>
+    <textarea id="noteInput" class="note-input" rows="2" placeholder="Sobre o que era?"></textarea>
+  </div>
+  <div class="save-area">
+    <button id="btnSave" class="btn-save" disabled onclick="saveMark()">Salvar</button>
+  </div>
+</div>
+
+<!-- CONFIRM VIEW -->
+<div id="confirmView" class="confirm-view">
+  <div class="confirm-check">&#10003;</div>
+  <div class="confirm-text">Marcado!</div>
+  <div id="confirmDetail" class="confirm-detail"></div>
+  <button class="btn-back-yt" onclick="backToYouTube()">Voltar ao YouTube</button>
+  <button class="btn-stay" onclick="showList()">Ver meus marks</button>
+</div>
+
+<!-- LIST VIEW -->
+<div id="listView" class="view">
+  <header>
+    <h1>PodMark</h1>
+    <span id="markCount" style="color:#555; font-size:13px;"></span>
+  </header>
+  <div id="listContent" class="list-scroll"></div>
+</div>
+
+<script>
+const API = '/api';
+let currentVideoId = null;
+let currentTitle = '';
+let currentThumb = '';
+let digits = '';
+
+// --- URL Parsing ---
+function extractVideoId(input) {
+  if (!input) return null;
+  const patterns = [
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/live\/([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const p of patterns) {
+    const m = input.match(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+function extractTimestamp(input) {
+  if (!input) return null;
+  const m = input.match(/[?&]t=(\d+)/);
+  return m ? parseInt(m[1]) : null;
+}
+
+function findVideoData(params) {
+  for (const key of ['url', 'text', 'title']) {
+    const val = params.get(key);
+    if (val) {
+      const id = extractVideoId(val);
+      if (id) return { id, timestamp: extractTimestamp(val) };
+    }
+  }
+  return null;
+}
+
+// --- Numpad ---
+function numPress(ch) {
+  if (ch === ':') {
+    if (digits.includes(':') || digits.length === 0) return;
+    digits += ':';
+  } else {
+    if (digits.length >= 6) return;
+    digits += ch;
+  }
+  updateTimeDisplay();
+}
+
+function numBack() {
+  digits = digits.slice(0, -1);
+  updateTimeDisplay();
+}
+
+function updateTimeDisplay() {
+  const el = document.getElementById('timeValue');
+  const btn = document.getElementById('btnSave');
+  if (!digits) {
+    el.textContent = '0:00';
+    btn.disabled = true;
+    return;
+  }
+  el.textContent = formatInput(digits);
+  btn.disabled = false;
+}
+
+function formatInput(d) {
+  if (d.includes(':')) {
+    const [min, sec] = d.split(':');
+    return `${min || '0'}:${(sec || '').padEnd(2, '_')}`;
+  }
+  return `${d}:00`;
+}
+
+function getSeconds() {
+  if (!digits) return 0;
+  if (digits.includes(':')) {
+    const [min, sec] = digits.split(':');
+    return (parseInt(min || '0') * 60) + parseInt(sec || '0');
+  }
+  return parseInt(digits) * 60;
+}
+
+function formatTime(totalSeconds) {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+// --- Audio Recording ---
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+
+async function toggleRecording() {
+  const btn = document.getElementById('btnMic');
+  if (isRecording) {
+    mediaRecorder.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      isRecording = false;
+      btn.classList.remove('recording');
+      btn.classList.add('transcribing');
+      btn.innerHTML = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="3"/><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/></svg>';
+      const blob = new Blob(audioChunks, { type: 'audio/webm' });
+      try {
+        const res = await fetch(`${API}/transcribe`, { method: 'POST', body: blob });
+        const data = await res.json();
+        if (data.text) {
+          const note = document.getElementById('noteInput');
+          note.value = note.value ? note.value + ' ' + data.text : data.text;
+        }
+      } catch (e) {
+        alert('Erro na transcrição.');
+      }
+      btn.classList.remove('transcribing');
+      btn.innerHTML = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>';
+    };
+    mediaRecorder.start();
+    isRecording = true;
+    btn.classList.add('recording');
+  } catch (e) {
+    alert('Permissão de microfone negada.');
+  }
+}
+
+// --- Save ---
+async function saveMark() {
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true;
+  btn.textContent = 'Salvando...';
+  const seconds = getSeconds();
+  const note = document.getElementById('noteInput').value.trim();
+  try {
+    await fetch(`${API}/marks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        videoId: currentVideoId,
+        title: currentTitle,
+        thumbnail: currentThumb,
+        seconds,
+        note
+      })
+    });
+    document.getElementById('confirmDetail').textContent =
+      `${currentTitle} — ${formatTime(seconds)}`;
+    document.getElementById('confirmView').classList.add('active');
+    document.getElementById('shareView').classList.remove('active');
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'Salvar';
+    alert('Erro ao salvar. Tente novamente.');
+  }
+}
+
+// --- Navigation ---
+function backToYouTube() {
+  const ytUrl = `https://www.youtube.com/watch?v=${currentVideoId}`;
+  window.location.href = `vnd.youtube://${currentVideoId}`;
+  setTimeout(() => { window.location.href = ytUrl; }, 500);
+}
+
+function showList() {
+  document.getElementById('shareView').classList.remove('active');
+  document.getElementById('confirmView').classList.remove('active');
+  document.getElementById('listView').classList.add('active');
+  loadMarks();
+}
+
+function showShare() {
+  document.getElementById('listView').classList.remove('active');
+  document.getElementById('confirmView').classList.remove('active');
+  document.getElementById('shareView').classList.add('active');
+}
+
+// --- List ---
+async function loadMarks() {
+  const container = document.getElementById('listContent');
+  container.innerHTML = '<div class="loading">Carregando...</div>';
+  try {
+    const res = await fetch(`${API}/marks`);
+    const data = await res.json();
+    if (!data.length) {
+      container.innerHTML = '<div class="list-empty">Nenhum mark ainda.<br>Compartilhe um video do YouTube pra comecar!</div>';
+      document.getElementById('markCount').textContent = '';
+      return;
+    }
+    document.getElementById('markCount').textContent = `${data.length} marks`;
+    // Group by videoId
+    const groups = {};
+    for (const m of data) {
+      if (!groups[m.videoId]) groups[m.videoId] = { title: m.title, thumbnail: m.thumbnail, marks: [] };
+      groups[m.videoId].marks.push(m);
+    }
+    let html = '';
+    for (const [videoId, group] of Object.entries(groups)) {
+      const count = group.marks.length;
+      html += `<div class="video-group">
+        <div class="video-header" onclick="this.nextElementSibling.classList.toggle('open')">
+          <img src="${group.thumbnail || ''}" alt="" onerror="this.style.display='none'">
+          <div class="video-info">
+            <h3>${escHtml(group.title || videoId)}</h3>
+            <span>${count} mark${count > 1 ? 's' : ''}</span>
+          </div>
+        </div>
+        <div class="video-marks">`;
+      for (const m of group.marks.sort((a, b) => a.seconds - b.seconds)) {
+        const link = `https://youtu.be/${videoId}?t=${m.seconds}`;
+        html += `<div class="mark-item">
+          <a href="${link}" class="mark-time" target="_blank">${formatTime(m.seconds)}</a>
+          <span class="mark-note">${escHtml(m.note || '')}</span>
+          <button class="mark-delete" onclick="deleteMark('${m.id}', this)" title="Apagar">&times;</button>
+        </div>`;
+      }
+      html += '</div></div>';
+    }
+    container.innerHTML = html;
+  } catch (e) {
+    container.innerHTML = '<div class="list-empty">Erro ao carregar marks.</div>';
+  }
+}
+
+async function deleteMark(id, btn) {
+  if (!confirm('Apagar este mark?')) return;
+  btn.disabled = true;
+  await fetch(`${API}/marks/${id}`, { method: 'DELETE' });
+  loadMarks();
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// --- Init ---
+async function init() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js');
+  }
+  const params = new URLSearchParams(window.location.search);
+  const videoData = findVideoData(params);
+  const videoId = videoData ? videoData.id : null;
+  if (videoId) {
+    currentVideoId = videoId;
+    if (videoData.timestamp) {
+      const t = videoData.timestamp;
+      const m = Math.floor(t / 60);
+      const s = t % 60;
+      digits = s > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${m}`;
+      updateTimeDisplay();
+    }
+    showShare();
+    // Fetch title via oEmbed
+    try {
+      const res = await fetch(`${API}/oembed?url=https://youtu.be/${videoId}`);
+      const data = await res.json();
+      currentTitle = data.title || videoId;
+      currentThumb = data.thumbnail_url || '';
+      document.getElementById('shareTitle').textContent = currentTitle;
+      document.getElementById('shareThumb').src = currentThumb;
+    } catch {
+      document.getElementById('shareTitle').textContent = videoId;
+    }
+    // Clean URL
+    history.replaceState(null, '', '/');
+  } else {
+    showList();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
